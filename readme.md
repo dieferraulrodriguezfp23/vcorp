@@ -31,6 +31,19 @@ Terminada:
 - Accessos temporals SSH per validar `pve01` creats i eliminats automàticament.
 - Tag Git: `VPN`.
 
+### Actividad DHCP — Terraform + Kea + relays
+
+Terminada:
+
+- `dhcp01` creado como LXC Debian 13 en `pve01` con Terraform.
+- IP estática `10.22.0.136/26`, gateway `10.22.0.129`, 1 core, 512 MB RAM y 6 GB de disco.
+- Kea DHCPv4 instalado y configurado con Ansible.
+- Pools, gateways y opciones DNS para DMZ, privada y plantas 0, 1, 2, 3 y dirección.
+- Reservas por MAC para servidores, impresoras y el futuro `dns01`.
+- Relays DHCP configurados en los routers mediante Ansible.
+- Validado con clientes reales en todas las LAN; `dns01` queda reservado en `10.22.0.137`.
+- Target `make deploy_dhcp` y tag `DHCP`.
+
 ### Actividad 2 — Templates y equipamiento
 
 Terminada:
@@ -217,6 +230,5 @@ La documentación se limita a lo necesario para montar, probar y mantener el lab
 
 ## Próximos pasos
 
-1. Actividad DHCP: Terraform + LXC `dhcp01` + Kea + relays DHCP en routers.
-2. Actividad DNS: Terraform + LXC `dns01` + BIND9 + zonas coherentes con Kea.
-3. Servicios de red y seguridad de acceso entre privada, DMZ y plantas.
+1. Actividad DNS: Terraform + LXC `dns01` + BIND9 + zonas coherentes con Kea.
+2. Servicios de red y seguridad de acceso entre privada, DMZ y plantas.

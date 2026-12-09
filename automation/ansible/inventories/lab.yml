@@ -44,6 +44,70 @@ all:
         localhost:
           ansible_connection: local
 
+    routers_dhcp:
+      vars:
+        dhcp_server: 10.22.0.136
+      hosts:
+        router0_dhcp:
+          ansible_host: 10.22.0.225
+          ansible_port: 22
+          ansible_user: sysadmin
+          ansible_ssh_private_key_file: "{{ vcorp_private_key_file }}"
+          ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+          dhcp_relays:
+            - name: vcorp-dmz
+              interface: ether3
+              local_address: 10.22.0.193
+        router1_dhcp:
+          ansible_host: 10.22.0.129
+          ansible_port: 22
+          ansible_user: sysadmin
+          ansible_ssh_private_key_file: "{{ vcorp_private_key_file }}"
+          ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+          dhcp_relays:
+            - name: vcorp-planta00
+              interface: ether4
+              local_address: 10.22.0.1
+            - name: vcorp-privada
+              interface: ether5
+              local_address: 10.22.0.129
+        router2_dhcp:
+          ansible_host: 10.22.1.1
+          ansible_port: 22
+          ansible_user: sysadmin
+          ansible_ssh_private_key_file: "{{ vcorp_private_key_file }}"
+          ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+          dhcp_relays:
+            - name: vcorp-planta01
+              interface: ether4
+              local_address: 10.22.1.1
+            - name: vcorp-planta02
+              interface: ether5
+              local_address: 10.22.2.1
+        router3_dhcp:
+          ansible_host: 10.22.3.1
+          ansible_port: 22
+          ansible_user: sysadmin
+          ansible_ssh_private_key_file: "{{ vcorp_private_key_file }}"
+          ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+          dhcp_relays:
+            - name: vcorp-planta03
+              interface: ether3
+              local_address: 10.22.3.1
+            - name: vcorp-direccio
+              interface: ether4
+              local_address: 10.22.3.129
+
+    kea_dhcp:
+      hosts:
+        dhcp01:
+          ansible_host: 10.22.0.136
+          ansible_port: 22
+          ansible_user: root
+          ansible_ssh_private_key_file: "{{ vcorp_private_key_file }}"
+          ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+          ansible_python_interpreter: /usr/bin/python3
+
     pve01_client:
       hosts:
         pve01:

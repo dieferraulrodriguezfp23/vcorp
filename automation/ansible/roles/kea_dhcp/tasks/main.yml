@@ -1,0 +1,50 @@
+---
+- name: Install Kea DHCPv4 server
+  ansible.builtin.apt:
+    name: kea-dhcp4-server
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure Kea configuration directory exists
+  ansible.builtin.file:
+    path: /etc/kea
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure Kea DHCPv4
+  ansible.builtin.template:
+    src: kea-dhcp4.conf.j2
+    dest: /etc/kea/kea-dhcp4.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart kea-dhcp4-server
+
+- name: Validate Kea configuration
+  ansible.builtin.command:
+    argv:
+      - kea-dhcp4
+      - -t
+      - /etc/kea/kea-dhcp4.conf
+  changed_when: false
+
+- name: Enable and start Kea DHCPv4 service
+  ansible.builtin.service:
+    name: kea-dhcp4-server
+    state: started
+    enabled: true
+
+- name: Check Kea listening socket
+  ansible.builtin.command: ss -ulpn
+  register: kea_sockets
+  changed_when: false
+  failed_when: false
+
+- name: Restart Kea if it is not listening on the private address
+  ansible.builtin.service:
+    name: kea-dhcp4-server
+    state: restarted
+  when: "'10.22.0.136:67' not in kea_sockets.stdout"

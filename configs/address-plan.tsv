@@ -1,0 +1,11 @@
+hostname	network	reserved_ip	mac	role
+pve01	privada	10.22.0.133/26	08:00:27:22:01:01	static
+dhcp01	privada	10.22.0.136/26	bc:24:11:80:ae:0d	static
+dbsrv	privada	10.22.0.134	08:00:27:7a:7a:06	reservation
+infosrv	privada	10.22.0.135	08:00:27:59:48:2a	reservation
+dns01	privada	10.22.0.137	02:00:00:00:00:89	reservation
+websrv	dmz	10.22.0.197	08:00:27:e9:89:92	reservation
+printer0	pl0	10.22.0.65	08:00:27:7c:af:b4	reservation
+printer1	pl1	10.22.1.65	08:00:27:4f:ad:47	reservation
+printer2	pl2	10.22.2.65	08:00:27:66:c2:e9	reservation
+printer3	pl3	10.22.3.65	08:00:27:fb:43:8a	reservation

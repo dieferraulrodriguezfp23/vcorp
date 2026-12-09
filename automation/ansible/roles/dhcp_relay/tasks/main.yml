@@ -1,0 +1,88 @@
+---
+- name: Query current DHCP relay entries
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -i
+      - "{{ ansible_ssh_private_key_file }}"
+      - -o
+      - StrictHostKeyChecking=no
+      - -o
+      - UserKnownHostsFile=/dev/null
+      - -o
+      - ConnectTimeout=10
+      - -p
+      - "{{ ansible_port }}"
+      - "{{ ansible_user }}@{{ ansible_host }}"
+      - "/ip dhcp-relay print detail where name={{ item.name }}"
+  loop: "{{ dhcp_relays }}"
+  register: dhcp_relay_checks
+  changed_when: false
+  delegate_to: localhost
+
+- name: Build current relay state map
+  ansible.builtin.set_fact:
+    dhcp_relay_state: "{{ dict(dhcp_relay_checks.results | map(attribute='item.name') | list | zip(dhcp_relay_checks.results | map(attribute='stdout') | list)) }}"
+
+- name: Add or update DHCP relay entries
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -i
+      - "{{ ansible_ssh_private_key_file }}"
+      - -o
+      - StrictHostKeyChecking=no
+      - -o
+      - UserKnownHostsFile=/dev/null
+      - -o
+      - ConnectTimeout=10
+      - -p
+      - "{{ ansible_port }}"
+      - "{{ ansible_user }}@{{ ansible_host }}"
+      - >-
+        :if ([:len [/ip dhcp-relay find name="{{ item.name }}"]] = 0) do={/ip dhcp-relay add name="{{ item.name }}" interface={{ item.interface }} dhcp-server={{ dhcp_server }} local-address={{ item.local_address }} disabled=no} else={/ip dhcp-relay set [find name="{{ item.name }}"] interface={{ item.interface }} dhcp-server={{ dhcp_server }} local-address={{ item.local_address }} disabled=no}
+  loop: "{{ dhcp_relays }}"
+  when:
+    - (item.name not in dhcp_relay_state[item.name]) or
+      (item.interface not in dhcp_relay_state[item.name]) or
+      (dhcp_server not in dhcp_relay_state[item.name]) or
+      (item.local_address not in dhcp_relay_state[item.name]) or
+      ('disabled=yes' in dhcp_relay_state[item.name])
+  changed_when: true
+  delegate_to: localhost
+
+- name: Verify DHCP relay entries
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -i
+      - "{{ ansible_ssh_private_key_file }}"
+      - -o
+      - StrictHostKeyChecking=no
+      - -o
+      - UserKnownHostsFile=/dev/null
+      - -o
+      - ConnectTimeout=10
+      - -p
+      - "{{ ansible_port }}"
+      - "{{ ansible_user }}@{{ ansible_host }}"
+      - "/ip dhcp-relay print detail where name={{ item.name }}"
+  loop: "{{ dhcp_relays }}"
+  register: dhcp_relay_verify
+  changed_when: false
+  delegate_to: localhost
+
+- name: Build verified relay state map
+  ansible.builtin.set_fact:
+    dhcp_relay_verify_state: "{{ dict(dhcp_relay_verify.results | map(attribute='item.name') | list | zip(dhcp_relay_verify.results | map(attribute='stdout') | list)) }}"
+
+- name: Assert DHCP relays are active and correct
+  ansible.builtin.assert:
+    that:
+      - item.name in dhcp_relay_verify_state[item.name]
+      - item.interface in dhcp_relay_verify_state[item.name]
+      - dhcp_server in dhcp_relay_verify_state[item.name]
+      - item.local_address in dhcp_relay_verify_state[item.name]
+      - "'disabled=yes' not in dhcp_relay_verify_state[item.name]"
+    fail_msg: "El relay DHCP {{ item.name }} no ha quedat actiu o té valors incorrectes."
+  loop: "{{ dhcp_relays }}"

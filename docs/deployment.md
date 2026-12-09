@@ -135,6 +135,19 @@ Actividad 3 terminada y validada:
 - La validación con `pve01` como cliente temporal muestra handshake y ping correcto a `10.22.10.1` y a los cuatro routers internos.
 - El playbook de prueba abre SSH temporal hacia `pve01` mediante un salto NAT por `router0` y lo limpia al terminar.
 
+## Estado de la actividad DHCP
+
+Actividad DHCP terminada:
+
+- Terraform crea `dhcp01` como LXC Debian 13 en `pve01`, sin privilegios, con IP estática `10.22.0.136/26`, gateway `10.22.0.129`, 1 core, 512 MB RAM y 6 GB en `local-lvm`.
+- La plantilla LXC `debian-13-standard_13.6-1_amd64.tar.zst` está descargada en `local`.
+- El token API de Terraform se guarda fuera de Git en `artifacts/terraform/api-token`.
+- El rol `kea_dhcp` instala y configura Kea DHCPv4 con pools para DMZ, privada, plantas 0 a 3 y dirección.
+- Las reservas por MAC cubren servidores, impresoras y el futuro `dns01` (`10.22.0.137`).
+- El rol `dhcp_relay` configura relays en los routers para todas las LAN con clientes.
+- Los clientes han obtenido dirección por DHCP en DMZ, privada, pl0, pl1, pl2, pl3 y pl3_direccio.
+- El target `make deploy_dhcp` ejecuta Terraform y Ansible.
+
 ## Problemas encontrados y soluciones
 
 1. **La clave del profesor se podía sobrescribir**: `create_ssh_keys.sh` generaba una clave `vcorp_auditor` y podía sustituir la del profesor. Se comentó esa generación y se conservó el fichero original.
@@ -149,6 +162,10 @@ Actividad 3 terminada y validada:
 10. **`community.routeros.command` colgaba consultando `routerboard print` en CHR**: para tareas de RouterOS en este host se usa SSH controlado desde Ansible con `ansible.builtin.command`, manteniendo comprobaciones previas para ser idempotente.
 11. **RouterOS rechaza claves base64 sin comillas en `private-key` y `public-key`**: las órdenes de alta de interfaz y peer ahora entrecomillan las claves.
 12. **El cliente interno de prueba perdía el acceso SSH por routing loop**: se ajustaron `AllowedIPs` del cliente interno para no enrutar por la VPN la red de tránsito usada como endpoint.
+13. **El almacenamiento `local` no admite discos de contenedor**: el disco de `dhcp01` se movió a `local-lvm`.
+14. **Systemd 257 en LXC necesitaba nesting**: se activó `nesting` con `pct set 201 --features nesting=1` y se dejó `features` fuera del plan de Terraform para no requerir root en cada ejecución.
+15. **La NIC del bridge de Proxmox no pasaba tramas del contenedor por VirtualBox**: se activó `--nicpromisc1 allow-all` en `pve01`.
+16. **Kea arrancaba antes de que `eth0` estuviera lista**: el rol comprueba el socket UDP y reinicia el servicio si no escucha en `10.22.0.136:67`.
 
 ## Copias de seguridad
 

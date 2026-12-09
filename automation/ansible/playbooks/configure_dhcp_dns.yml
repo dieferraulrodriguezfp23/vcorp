@@ -1,0 +1,12 @@
+---
+- name: Configure Kea DHCP server on dhcp01
+  hosts: kea_dhcp
+  gather_facts: true
+  roles:
+    - role: kea_dhcp
+
+- name: Configure DHCP relays on MikroTik routers
+  hosts: routers_dhcp
+  gather_facts: false
+  roles:
+    - role: dhcp_relay
