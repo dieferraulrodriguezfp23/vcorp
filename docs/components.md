@@ -176,6 +176,7 @@ Este documento explica qué hay en cada carpeta y para qué sirve cada fichero i
 | --- | --- |
 | `components.md` | Este documento: estructura y finalidad de los ficheros. |
 | `deployment.md` | Despliegue de la delegación 22, estado, decisiones, pruebas y problemas. |
+| `arranque-examen.md` | Runbook de arranque, comprobaciones y clientes de prueba para el examen. |
 | `dhcp-dns.md` | Guía técnica de DHCP y DNS, rutas `/etc/kea` y `/etc/bind`, líneas importantes, cambios y pruebas. |
 | `guia-actividades-1-2.md` | Guía completa para recrear desde cero la actividad 1 (routers) y la actividad 2 (templates, Proxmox y equipamiento). |
 | `statement.html` | Enunciado original del proyecto. |

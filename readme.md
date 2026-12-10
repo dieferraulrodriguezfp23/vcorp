@@ -124,6 +124,8 @@ make deploy_equipment
 
 `deploy_equipment` instala `pve01` con Proxmox VE y crea los 28 clones enlazados.
 
+Para arrancar un laboratorio ya desplegado antes del examen, sigue [`docs/arranque-examen.md`](docs/arranque-examen.md).
+
 ### 3. Arrancar el laboratorio
 
 ```bash
@@ -230,6 +232,7 @@ make deploy_dns              # crea dns01 y configura BIND9
 
 ## Documentación
 
+- [`docs/arranque-examen.md`](docs/arranque-examen.md): orden de arranque, comprobaciones y clientes de prueba para el examen.
 - [`docs/deployment.md`](docs/deployment.md): despliegue, decisiones, pruebas y problemas encontrados.
 - [`docs/dhcp-dns.md`](docs/dhcp-dns.md): DHCP, DNS, rutas `/etc/kea` y `/etc/bind`, líneas importantes y validación.
 - [`docs/components.md`](docs/components.md): estructura y finalidad de los ficheros.
