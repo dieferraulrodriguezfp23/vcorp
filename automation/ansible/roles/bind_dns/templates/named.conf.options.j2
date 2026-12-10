@@ -1,0 +1,15 @@
+options {
+  directory "/var/cache/bind";
+
+  recursion yes;
+  allow-query { {{ bind_trusted_networks | join('; ') }}; };
+  allow-recursion { {{ bind_trusted_networks | join('; ') }}; };
+
+  forwarders { {% for forwarder in bind_forwarders %}{{ forwarder }}{% if not loop.last %}; {% endif %}{% endfor %}; };
+  forward only;
+  allow-transfer { none; };
+
+  dnssec-validation auto;
+  listen-on { {{ bind_listen_ip }}; 127.0.0.1; };
+  listen-on-v6 { none; };
+};

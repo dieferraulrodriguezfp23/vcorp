@@ -28,6 +28,7 @@ if [[ -z "$ANSIBLE_PLAYBOOK" ]]; then
     exit 1
 fi
 
+# Terraform necesita el endpoint y el token; no se guardan en Git.
 export TF_VAR_proxmox_endpoint="https://${PVE01_HOST}:8006"
 export TF_VAR_proxmox_api_token="$(cat "$TOKEN_FILE")"
 
@@ -40,6 +41,7 @@ terraform -chdir="$TERRAFORM_DIR" plan -out=tfplan
 log_info "Aplicando Terraform"
 terraform -chdir="$TERRAFORM_DIR" apply tfplan
 
+# systemd 257 necesita nesting dentro del LXC; el cambio se hace en Proxmox.
 log_info "Habilitando nesting en dhcp01 para systemd"
 ssh -i "${SYSADMIN_PRIVATE_KEY_FILE:-$HOME/.ssh/vcorp_sysadmin}" \
     -o StrictHostKeyChecking=no \

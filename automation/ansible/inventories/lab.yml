@@ -10,6 +10,9 @@ all:
     router0_ssh_port: 2200
     router0_user: sysadmin
     router0_ssh_opts: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15"
+    terraform_service_ip_assignments:
+      - hostname: dns01
+        ip_address: 10.22.0.137
 
   children:
     vbox:

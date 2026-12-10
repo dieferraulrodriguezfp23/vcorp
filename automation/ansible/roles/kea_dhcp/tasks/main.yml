@@ -1,4 +1,5 @@
 ---
+# Kea se instala y configura en dhcp01; los ficheros del servicio viven en /etc/kea.
 - name: Install Kea DHCPv4 server
   ansible.builtin.apt:
     name: kea-dhcp4-server
@@ -14,6 +15,65 @@
     group: root
     mode: "0755"
 
+# Kea debe esperar a que eth0 esté levantada. Si arranca antes, el servicio
+# queda activo pero sin socket y no vuelve a intentarlo.
+- name: Ensure Kea systemd drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/kea-dhcp4-server.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure Kea boot wait
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/kea-dhcp4-server.service.d/wait-network.conf
+    content: |
+      [Unit]
+      StartLimitIntervalSec=0
+
+      [Service]
+      Restart=on-failure
+      RestartSec=5
+      ExecStartPre=/bin/sh -c 'for i in $(seq 1 30); do ip link show eth0 2>/dev/null | grep -q "state UP" && exit 0; sleep 1; done; exit 1'
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart kea-dhcp4-server
+
+# dhcp01 y dns01 salen del inventario que genera Terraform. La MAC y la IP se
+# añaden a la subred privada (id 2) para que no dependan de una reserva manual.
+- name: Build Terraform service reservations
+  ansible.builtin.set_fact:
+    kea_terraform_reservations: >-
+      {{ (kea_terraform_reservations | default([])) + [ {
+        'hostname': item,
+        'hw-address': hostvars[item].vcorp_mac_address,
+        'ip-address': (
+          ((hostvars[item].vcorp_ipv4_cidr | default('')) | regex_replace('/.*$', ''))
+          if hostvars[item].vcorp_ipv4_cidr is defined
+          else (terraform_service_ip_assignments | selectattr('hostname', 'equalto', item) | map(attribute='ip_address') | list | first)
+        )
+      } ] }}
+  loop: "{{ groups['terraform_services'] | default([]) }}"
+
+# Validación previa: una reserva sin MAC o sin IP rompe Kea al arrancar.
+- name: Validate Terraform service reservation data
+  ansible.builtin.assert:
+    that:
+      - item['hw-address'] | length > 0
+      - item['ip-address'] | length > 0
+  loop: "{{ kea_terraform_reservations | default([]) }}"
+
+- name: Validate Terraform service reservation IP uniqueness
+  ansible.builtin.assert:
+    that:
+      - kea_terraform_reservations | map(attribute='ip-address') | unique | list | length == kea_terraform_reservations | length
+    fail_msg: "Hay direcciones IP repetidas en los servicios de Terraform."
+
+# El template genera /etc/kea/kea-dhcp4.conf a partir de defaults/main.yml.
 - name: Configure Kea DHCPv4
   ansible.builtin.template:
     src: kea-dhcp4.conf.j2
@@ -23,6 +83,7 @@
     mode: "0644"
   notify: Restart kea-dhcp4-server
 
+# kea-dhcp4 -t comprueba la sintaxis y la coherencia antes de reiniciar.
 - name: Validate Kea configuration
   ansible.builtin.command:
     argv:

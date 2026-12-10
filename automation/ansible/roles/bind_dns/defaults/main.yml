@@ -1,0 +1,70 @@
+---
+# Dominio interno y dominio público de la DMZ.
+bind_domain: "dieferraulrodriguezfp23.lan"
+bind_dmz_domain: "dieferraulrodriguezfp23.com"
+bind_ns_fqdn: "dns01.dieferraulrodriguezfp23.lan."
+bind_admin_fqdn: "admin.dieferraulrodriguezfp23.lan."
+bind_serial: "2026120901"
+bind_listen_ip: "10.22.0.137"
+# Resolución externa y redes autorizadas a consultar o recursar.
+bind_forwarders:
+  - "8.8.8.8"
+bind_trusted_networks:
+  - "10.22.0.0/16"
+  - "10.22.10.0/24"
+  - "127.0.0.1"
+
+# Zonas directas e inversas. El serial se incrementa cuando cambian los registros.
+bind_zones:
+  - name: "dieferraulrodriguezfp23.com"
+    file: "/etc/bind/zones/db.com"
+    records:
+      - { name: "@", type: "A", data: "10.22.0.197" }
+      - { name: "websrv", type: "A", data: "10.22.0.197" }
+  - name: "dieferraulrodriguezfp23.lan"
+    file: "/etc/bind/zones/db.lan"
+    records:
+      - { name: "pve01", type: "A", data: "10.22.0.133" }
+      - { name: "dbsrv", type: "A", data: "10.22.0.134" }
+      - { name: "infosrv", type: "A", data: "10.22.0.135" }
+      - { name: "dhcp01", type: "A", data: "10.22.0.136" }
+      - { name: "dns01", type: "A", data: "10.22.0.137" }
+      - { name: "websrv", type: "A", data: "10.22.0.197" }
+  - name: "planta00.dieferraulrodriguezfp23.lan"
+    file: "/etc/bind/zones/db.planta00"
+    records:
+      - { name: "printer", type: "A", data: "10.22.0.65" }
+  - name: "planta01.dieferraulrodriguezfp23.lan"
+    file: "/etc/bind/zones/db.planta01"
+    records:
+      - { name: "printer", type: "A", data: "10.22.1.65" }
+  - name: "planta02.dieferraulrodriguezfp23.lan"
+    file: "/etc/bind/zones/db.planta02"
+    records:
+      - { name: "printer", type: "A", data: "10.22.2.65" }
+  - name: "planta03.dieferraulrodriguezfp23.lan"
+    file: "/etc/bind/zones/db.planta03"
+    records:
+      - { name: "printer", type: "A", data: "10.22.3.65" }
+  - name: "0.22.10.in-addr.arpa"
+    file: "/etc/bind/zones/db.0.22.10"
+    records:
+      - { name: "65", type: "PTR", data: "printer.planta00.dieferraulrodriguezfp23.lan." }
+      - { name: "133", type: "PTR", data: "pve01.dieferraulrodriguezfp23.lan." }
+      - { name: "134", type: "PTR", data: "dbsrv.dieferraulrodriguezfp23.lan." }
+      - { name: "135", type: "PTR", data: "infosrv.dieferraulrodriguezfp23.lan." }
+      - { name: "136", type: "PTR", data: "dhcp01.dieferraulrodriguezfp23.lan." }
+      - { name: "137", type: "PTR", data: "dns01.dieferraulrodriguezfp23.lan." }
+      - { name: "197", type: "PTR", data: "websrv.dieferraulrodriguezfp23.com." }
+  - name: "1.22.10.in-addr.arpa"
+    file: "/etc/bind/zones/db.1.22.10"
+    records:
+      - { name: "65", type: "PTR", data: "printer.planta01.dieferraulrodriguezfp23.lan." }
+  - name: "2.22.10.in-addr.arpa"
+    file: "/etc/bind/zones/db.2.22.10"
+    records:
+      - { name: "65", type: "PTR", data: "printer.planta02.dieferraulrodriguezfp23.lan." }
+  - name: "3.22.10.in-addr.arpa"
+    file: "/etc/bind/zones/db.3.22.10"
+    records:
+      - { name: "65", type: "PTR", data: "printer.planta03.dieferraulrodriguezfp23.lan." }

@@ -1,0 +1,12 @@
+$TTL 3600
+@ IN SOA {{ bind_ns_fqdn }} {{ bind_admin_fqdn }} (
+  {{ bind_serial }}
+  3600
+  1800
+  604800
+  86400
+)
+  IN NS {{ bind_ns_fqdn }}
+{% for record in zone_records %}
+{{ record.name }} IN {{ record.type }} {{ record.data }}
+{% endfor %}

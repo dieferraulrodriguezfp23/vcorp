@@ -19,7 +19,7 @@ export TEMPLATE_AUDITOR_KEY TEMPLATE_SYSADMIN_KEY
 BASH_DIR := $(PROJECT_ROOT)/infrastructure/bash
 BOOTSTRAP_DIR := $(PROJECT_ROOT)/automation/scripts/bootstrap
 
-.PHONY: help deploy-routers delete-routers reset-routers reset_routers ssh-keys routeros-box create_templates resume_template deploy_pve01 deploy_equipment delete_equipment ansible-start-routers ansible-stop-routers configure-wireguard test-wireguard deploy_dhcp
+.PHONY: help deploy-routers delete-routers reset-routers reset_routers ssh-keys routeros-box create_templates resume_template deploy_pve01 deploy_equipment delete_equipment ansible-start-routers ansible-stop-routers configure-wireguard test-wireguard deploy_dhcp deploy_dns
 
 help:
 	@printf '%s\n' \
@@ -38,7 +38,8 @@ help:
 	  '  ansible-stop-routers  Parar los routers con Ansible' \
 	  '  configure-wireguard Configurar WireGuard en router0 y generar el cliente' \
 	  '  test-wireguard        Probar el acceso VPN desde pve01 y limpiar accesos temporales' \
-	  '  deploy_dhcp           Desplegar dhcp01 con Terraform, Kea y relays DHCP'
+	  '  deploy_dhcp           Desplegar dhcp01 con Terraform, Kea y relays DHCP' \
+	  '  deploy_dns            Desplegar dns01 con Terraform y BIND9'
 
 deploy-routers:
 	"$(BASH_DIR)/deploy_routers.sh"
@@ -90,3 +91,6 @@ test-wireguard:
 
 deploy_dhcp:
 	"$(BASH_DIR)/equipment/deploy_dhcp.sh"
+
+deploy_dns:
+	"$(BASH_DIR)/equipment/deploy_dns.sh"

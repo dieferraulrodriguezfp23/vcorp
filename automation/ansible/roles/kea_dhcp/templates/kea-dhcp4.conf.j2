@@ -1,1 +1,37 @@
-{{ kea_config | to_nice_json(indent=2) }}
+{# JSON generado por Ansible: no editar /etc/kea/kea-dhcp4.conf a mano. #}
+{
+  "Dhcp4": {
+    "interfaces-config": {
+      "interfaces": [
+{% for iface in kea_config.Dhcp4['interfaces-config'].interfaces %}
+        "{{ iface }}"{% if not loop.last %},{% endif %}
+{% endfor %}
+      ],
+      "dhcp-socket-type": "{{ kea_config.Dhcp4['interfaces-config']['dhcp-socket-type'] }}"
+    },
+    "subnet4": [
+{% for subnet in kea_config.Dhcp4.subnet4 %}
+      {
+        "id": {{ subnet.id }},
+        "subnet": "{{ subnet.subnet }}",
+        "pools": [
+{% for pool in subnet.pools %}
+          { "pool": "{{ pool.pool }}" }{% if not loop.last %},{% endif %}
+{% endfor %}
+        ],
+        "option-data": [
+{% for opt in subnet['option-data'] %}
+          { "name": "{{ opt.name }}", "data": "{{ opt.data }}" }{% if not loop.last %},{% endif %}
+{% endfor %}
+        ],
+        "reservations": [
+{% set all_reservations = (subnet.reservations | default([])) + ((kea_terraform_reservations | default([])) if subnet.id == 2 else []) %}
+{% for r in all_reservations %}
+          { "hw-address": "{{ r['hw-address'] }}", "ip-address": "{{ r['ip-address'] }}", "hostname": "{{ r.hostname }}" }{% if not loop.last %},{% endif %}
+{% endfor %}
+        ]
+      }{% if not loop.last %},{% endif %}
+{% endfor %}
+    ]
+  }
+}

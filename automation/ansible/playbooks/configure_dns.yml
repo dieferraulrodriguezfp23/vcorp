@@ -1,0 +1,31 @@
+---
+- name: Prepare DNS access
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  tasks:
+    - name: Wait for DNS container SSH
+      ansible.builtin.wait_for:
+        host: 10.22.0.137
+        port: 22
+        timeout: 600
+
+    - name: Resolve dns01 administration address
+      ansible.builtin.set_fact:
+        dns01_ip: "{{ (terraform_service_ip_assignments | selectattr('hostname', 'equalto', 'dns01') | map(attribute='ip_address') | list | first) }}"
+
+    - name: Add dns01 with its DHCP administration address
+      ansible.builtin.add_host:
+        name: dns01
+        groups: bind_dns
+        ansible_host: "{{ dns01_ip }}"
+        ansible_user: root
+        ansible_ssh_private_key_file: "{{ vcorp_private_key_file }}"
+        ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+        ansible_python_interpreter: /usr/bin/python3
+
+- name: Configure BIND9 on dns01
+  hosts: bind_dns
+  gather_facts: true
+  roles:
+    - role: bind_dns

@@ -1,4 +1,5 @@
 ---
+# Opciones comunes que se entregan a todos los clientes.
 kea_dns_server: "10.22.0.137"
 kea_internal_domain: "dieferraulrodriguezfp23.lan"
 kea_dmz_domain: "dieferraulrodriguezfp23.com"
@@ -9,6 +10,7 @@ kea_config:
       interfaces:
         - eth0
       dhcp-socket-type: udp
+    # Una entrada por subred. Los pools excluyen las direcciones reservadas.
     subnet4:
       - id: 1
         subnet: "10.22.0.192/27"
@@ -22,6 +24,7 @@ kea_config:
           - name: domain-name
             data: "{{ kea_dmz_domain }}"
         reservations:
+          # Reservas fijas por MAC de los equipos que no crea Terraform.
           - hw-address: "08:00:27:e9:89:92"
             ip-address: "10.22.0.197"
             hostname: websrv
@@ -43,9 +46,6 @@ kea_config:
           - hw-address: "08:00:27:59:48:2a"
             ip-address: "10.22.0.135"
             hostname: infosrv
-          - hw-address: "02:00:00:00:00:89"
-            ip-address: "10.22.0.137"
-            hostname: dns01
       - id: 3
         subnet: "10.22.0.0/25"
         pools:

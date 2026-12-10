@@ -62,3 +62,33 @@ variable "dhcp01_datastore" {
   type        = string
   default     = "local-lvm"
 }
+
+variable "dns01_vm_id" {
+  description = "ID único del contenedor dns01 en Proxmox."
+  type        = number
+  default     = 202
+}
+
+variable "dns01_hostname" {
+  description = "Hostname del contenedor dns01."
+  type        = string
+  default     = "dns01"
+}
+
+variable "dns01_mac" {
+  description = "MAC fija y local para la reserva DHCP de dns01."
+  type        = string
+  default     = "02:00:00:00:00:89"
+}
+
+variable "dns01_dns" {
+  description = "DNS del contenedor dns01. Se deja en loopback porque BIND escucha ahí."
+  type        = list(string)
+  default     = ["127.0.0.1"]
+}
+
+variable "dns01_datastore" {
+  description = "Almacenamiento Proxmox para el disco raíz de dns01."
+  type        = string
+  default     = "local-lvm"
+}

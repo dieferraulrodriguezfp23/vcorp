@@ -1,0 +1,135 @@
+---
+# dns01 recibe por DHCP el DNS 10.22.0.137, que aún no existe antes de instalar
+# BIND. Mientras falte el binario se usa un resolver público para poder apt.
+- name: Check whether BIND is already installed
+  ansible.builtin.stat:
+    path: /usr/sbin/named
+  register: bind_binary
+
+- name: Set public resolver for BIND bootstrap
+  ansible.builtin.copy:
+    dest: /etc/resolv.conf
+    content: |
+      nameserver 1.1.1.1
+      nameserver 8.8.8.8
+    mode: "0644"
+  when: not bind_binary.stat.exists
+
+# Instalación y configuración base de BIND.
+- name: Install BIND9 and utilities
+  ansible.builtin.apt:
+    name:
+      - bind9
+      - bind9-utils
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# named necesita que eth0 tenga ya la IP 10.22.0.137. Si arranca antes de
+# recibirla, systemd lo reintenta en lugar de dejarlo escuchando solo en loopback.
+- name: Ensure BIND systemd drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/named.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure BIND boot wait
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/named.service.d/wait-address.conf
+    content: |
+      [Unit]
+      StartLimitIntervalSec=0
+
+      [Service]
+      Restart=on-failure
+      RestartSec=5
+      ExecStartPre=/bin/sh -c 'for i in $(seq 1 60); do ip -4 addr show eth0 2>/dev/null | grep -q "10.22.0.137" && exit 0; sleep 2; done; exit 1'
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart named
+
+- name: Ensure BIND zone directory exists
+  ansible.builtin.file:
+    path: /etc/bind/zones
+    state: directory
+    owner: root
+    group: bind
+    mode: "0775"
+
+# Ficheros principales de /etc/bind. Ansible siempre los regenera.
+- name: Configure BIND options
+  ansible.builtin.template:
+    src: named.conf.options.j2
+    dest: /etc/bind/named.conf.options
+    owner: root
+    group: bind
+    mode: "0644"
+  notify: Restart named
+
+- name: Configure BIND local zones
+  ansible.builtin.template:
+    src: named.conf.local.j2
+    dest: /etc/bind/named.conf.local
+    owner: root
+    group: bind
+    mode: "0644"
+  notify: Restart named
+
+- name: Configure BIND zone files
+  ansible.builtin.template:
+    src: zone.j2
+    dest: "{{ item.file }}"
+    owner: root
+    group: bind
+    mode: "0644"
+  loop: "{{ bind_zones }}"
+  vars:
+    zone_records: "{{ item.records }}"
+  notify: Restart named
+
+# Validación antes de reiniciar: sintaxis, zonas y socket UDP.
+- name: Validate BIND configuration
+  ansible.builtin.command:
+    argv:
+      - named-checkconf
+      - /etc/bind/named.conf
+  changed_when: false
+
+- name: Validate BIND zones
+  ansible.builtin.command:
+    argv:
+      - named-checkzone
+      - "{{ item.name }}"
+      - "{{ item.file }}"
+  loop: "{{ bind_zones }}"
+  changed_when: false
+
+- name: Enable and start BIND
+  ansible.builtin.service:
+    name: named
+    state: started
+    enabled: true
+
+- name: Check BIND listening socket
+  ansible.builtin.command: ss -lunp
+  register: bind_sockets
+  changed_when: false
+  failed_when: false
+
+- name: Restart BIND if it is not listening on the DNS address
+  ansible.builtin.service:
+    name: named
+    state: restarted
+  when: "'10.22.0.137:53' not in bind_sockets.stdout"
+
+- name: Set final resolver to the local BIND service
+  ansible.builtin.copy:
+    dest: /etc/resolv.conf
+    content: |
+      nameserver 127.0.0.1
+    mode: "0644"
