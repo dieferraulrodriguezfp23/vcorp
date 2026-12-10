@@ -1,62 +1,20 @@
 # VirtualCorp — Delegación 22
 
-Proyecto de la delegación 22 de VirtualCorp (`10.22.0.0/16`). El laboratorio se monta con VirtualBox, routers MikroTik RouterOS CHR y scripts Bash que se lanzan con Make.
+Proyecto de la delegación 22 de VirtualCorp (`10.22.0.0/16`). El laboratorio se monta con VirtualBox, routers MikroTik RouterOS CHR, Proxmox VE, Terraform, Ansible y servicios de red Kea/BIND9.
 
-La idea no es solo que la infraestructura funcione una vez, sino que cualquier persona pueda entenderla, montarla y mantenerla.
+La idea no es solo que la infraestructura funcione una vez, sino que cualquier persona pueda entenderla, montarla, probarla y mantenerla.
 
 ## Estado del proyecto
 
-### Actividad 1 — Routers
+| Bloque | Estado | Resumen |
+| --- | --- | --- |
+| Actividad 1 — Routers | Terminada | Cuatro routers CHR, direccionamiento, RIP, NAT solo en `router0`, SSH con claves y acceso del profesor. |
+| Actividad 2 — Templates y equipamiento | Terminada | Templates Debian Server/Desktop, `pve01` con Proxmox VE y 28 clones enlazados. |
+| Actividad 3 — Ansible y WireGuard | Terminada | Arranque/parada idempotente de routers, VPN en `router0` y cliente generado fuera de Git. |
+| Actividad DHCP — Terraform y Kea | Terminada | LXC `dhcp01`, Kea DHCPv4, reservas por MAC y relays en los routers. |
+| Actividad DNS — Terraform y BIND9 | Terminada | LXC `dns01`, zonas directas e inversas, recursión controlada y reenvío externo. |
 
-Terminada:
-
-- Cuatro routers MikroTik RouterOS CHR: `router0`, `router1`, `router2` y `router3`.
-- Direcciones de la delegación 22 configuradas.
-- Enlaces entre routers con las redes `/30` del enunciado.
-- Red `privada` (`10.22.0.128/26`) conectada a `router1`.
-- Solo `router0` tiene NAT y sale a Internet.
-- RIP configurado entre los cuatro routers.
-- Acceso SSH con clave para el alumno y para el profesor.
-- Acceso SSH con contraseña desactivado.
-- Probada la conectividad, la salida a Internet y el reinicio de los routers.
-
-### Actividad 3 — Ansible y WireGuard
-
-Terminada:
-
-- Inventaris i playbooks d'Ansible per arrencar i aturar els quatre routers amb idempotència.
-- WireGuard configurat a `router0` amb Ansible: interfície `wg1`, peer del client, firewall, adreça túnel i RIP.
-- Client WireGuard generat fora de Git en `artifacts/vpn/`.
-- Validació real des de `pve01` amb endpoint intern `10.22.0.225:51820`: handshake correcte, ping a `10.22.10.1` i als quatre routers.
-- Accessos temporals SSH per validar `pve01` creats i eliminats automàticament.
-- Tag Git: `VPN`.
-
-### Actividad DHCP — Terraform + Kea + relays
-
-Terminada:
-
-- `dhcp01` creado como LXC Debian 13 en `pve01` con Terraform.
-- IP estática `10.22.0.136/26`, gateway `10.22.0.129`, 1 core, 512 MB RAM y 6 GB de disco.
-- Kea DHCPv4 instalado y configurado con Ansible.
-- Pools, gateways y opciones DNS para DMZ, privada y plantas 0, 1, 2, 3 y dirección.
-- Reservas por MAC para servidores, impresoras y el futuro `dns01`.
-- Relays DHCP configurados en los routers mediante Ansible.
-- Validado con clientes reales en todas las LAN; `dns01` queda reservado en `10.22.0.137`.
-- Target `make deploy_dhcp` y tag `DHCP`.
-
-### Actividad 2 — Templates y equipamiento
-
-Terminada:
-
-- Template **Debian Server** minimal con SSH y claves SSH; snapshot `base`.
-- Template **Debian Desktop** con LXQt, Falkon y LightDM; sin GNOME, Firefox ni LibreOffice; snapshot `base`.
-- `pve01` instalado de forma desatendida con Proxmox VE 9.2-1, IP estática `10.22.0.133/26`, gateway `10.22.0.129` y virtualización anidada validada.
-- `deploy_equipment` creado: 3 servidores Debian, 4 impresoras, 4 expositores, 2 conserjes, 6 equipos de desarrollo, 6 equipos corporativos y 3 equipos de dirección.
-- Todos los equipos Debian usan clonación enlazada y quedan conectados a las redes internas exactas del enunciado.
-- Solo `router0` conserva una interfaz NAT.
-- Se han probado el arranque de los clones, las redes, las claves SSH y la conectividad de `pve01` con routers e Internet.
-
-La guía completa para recrear el laboratorio está en [`docs/guia-actividades-1-2.md`](docs/guia-actividades-1-2.md). La formación privada para la presentación oral está fuera de Git y no se sube.
+Etiquetas publicadas: `deploy_equipment`, `VPN`, `DHCP` y `DNS`.
 
 ## Topología y direcciones
 
@@ -69,7 +27,7 @@ La guía completa para recrear el laboratorio está en [`docs/guia-actividades-1
 
 `router0` es la puerta de enlace a Internet y el único router con NAT. Los routers 1 a 3 tienen una ruta por defecto hacia `router0` y usan redes internas de VirtualBox.
 
-### Subredes de la delegación
+### Subredes
 
 | Zona | Subred |
 | --- | --- |
@@ -80,20 +38,22 @@ La guía completa para recrear el laboratorio está en [`docs/guia-actividades-1
 | Planta 2 | `10.22.2.0/24` |
 | Planta 3 | `10.22.3.0/24` |
 | Dirección | `10.22.3.128/25` |
-| Enlace `rt0_1` | `10.22.0.224/30` |
-| Enlace `rt1_2` | `10.22.0.228/30` |
-| Enlace `rt2_3` | `10.22.0.232/30` |
+| Enlaces `rt0_1`, `rt1_2`, `rt2_3` | `10.22.0.224/30`, `10.22.0.228/30`, `10.22.0.232/30` |
 
-### Direcciones reservadas
+### Servicios y reservas
 
-| Equipo | Dirección |
-| --- | --- |
-| `pve01` | `10.22.0.133/26` |
-| `dbsrv` | `10.22.0.134` |
-| `infosrv` | `10.22.0.135` |
-| `websrv` | `10.22.0.197` |
-| `expo1`–`expo4` | `10.22.0.33`–`10.22.0.36` |
-| `printer0`–`printer3` | `10.22.0.65`, `10.22.1.65`, `10.22.2.65`, `10.22.3.65` |
+| Equipo | Dirección | Tipo |
+| --- | --- | --- |
+| `pve01` | `10.22.0.133/26` | Estática |
+| `dbsrv` | `10.22.0.134` | Reserva Kea |
+| `infosrv` | `10.22.0.135` | Reserva Kea |
+| `dhcp01` | `10.22.0.136/26` | Estática |
+| `dns01` | `10.22.0.137` | Reserva Kea por MAC |
+| `websrv` | `10.22.0.197` | Reserva Kea |
+| `printer0`–`printer3` | `10.22.0.65`, `10.22.1.65`, `10.22.2.65`, `10.22.3.65` | Reserva Kea |
+| Cliente VPN | `10.22.10.2/24` | WireGuard |
+
+El plan completo, con MACs y roles, está en [`configs/address-plan.tsv`](configs/address-plan.tsv).
 
 ## Estructura del repositorio
 
@@ -103,85 +63,134 @@ VirtualCorp-student/
 ├── readme.md
 ├── .env.example
 ├── automation/
-│   ├── scripts/bootstrap/     # Claves SSH y utilidades de arranque
-│   └── ansible/               # Reservado para Ansible
+│   ├── ansible/
+│   │   ├── ansible.cfg
+│   │   ├── inventories/
+│   │   │   ├── lab.yml
+│   │   │   └── proxmox_lxc.yml      # generado por Terraform, ignorado por Git
+│   │   ├── playbooks/
+│   │   └── roles/
+│   └── scripts/bootstrap/
 ├── configs/
-│   ├── preseed/               # Preseeds y postinstalación de Debian
-│   └── ssh/                   # Claves públicas autorizadas
+│   ├── address-plan.tsv
+│   ├── inventory/equipment.csv
+│   ├── preseed/
+│   ├── proxmox/
+│   └── ssh/
 ├── docs/
-│   ├── components.md          # Carpetas y ficheros del proyecto
-│   ├── deployment.md          # Despliegue y pruebas de los routers
-│   └── statement.html         # Enunciado original
+│   ├── components.md
+│   ├── deployment.md
+│   ├── dhcp-dns.md
+│   ├── guia-actividades-1-2.md
+│   └── statement.html
 └── infrastructure/
-    └── bash/
-        ├── common.sh
-        ├── deploy_routers.sh
-        ├── router_base.sh
-        ├── equipment_common.sh
-        └── templates/         # Creación de los templates Debian
+    ├── bash/
+    │   ├── equipment/
+    │   └── templates/
+    └── terraform/proxmox/
+        ├── main.tf
+        ├── variables.tf
+        └── README.md
 ```
 
-## Antes de empezar
+## Requisitos
 
 - GNU Make.
 - VirtualBox con `VBoxManage` en el `PATH`.
 - Cliente OpenSSH.
 - `curl`, `unzip` y `sha256sum`.
-- Virtualización por hardware activada en la BIOS o UEFI.
+- Terraform 1.6 o posterior.
+- Ansible con las colecciones de `automation/ansible/requirements.yml`.
+- Acceso a la API de Proxmox por el túnel WireGuard.
 
 ## Puesta en marcha
 
-### 1. Configurar el entorno
+### 1. Configurar el entorno y las claves
 
 ```bash
 cp .env.example .env
-```
-
-El fichero `.env` guarda las rutas locales, las versiones de las imágenes y los parámetros de despliegue. Git lo ignora.
-
-### 2. Generar las claves SSH
-
-```bash
 make ssh-keys
 ```
 
-Crea `vcorp_sysadmin` y `vcorp_mikrotik` en `~/.ssh` y copia sus claves públicas a `configs/ssh/`. La clave `vcorp_auditor.pub` es la del profesor y no se toca.
+`.env` guarda rutas y versiones locales; Git lo ignora. Las claves privadas viven en `~/.ssh` y las públicas en `configs/ssh/`.
 
-### 3. Desplegar los routers
+### 2. Desplegar routers, templates y equipamiento
 
 ```bash
 make deploy-routers
-```
-
-Descarga la imagen RouterOS CHR si hace falta y crea `router0` a `router3` en el grupo `/VirtualCorp/Routers` de VirtualBox.
-
-### 4. Comprobar el laboratorio
-
-Arranca los routers:
-
-```bash
-for vm in router0 router1 router2 router3; do
-  VBoxManage startvm "$vm" --type headless
-done
-```
-
-Prueba la conexión entre routers y la salida a Internet:
-
-```text
-ping 10.22.0.226 count=4
-ping 10.22.0.230 count=4
-ping 10.22.0.234 count=4
-ping 1.1.1.1 count=4
-ping google.com count=4
-```
-
-### 5. Crear los templates Debian
-
-```bash
 make create_templates
+make deploy_equipment
 ```
 
-Crea `debian-server-template` y `debian-desktop-template` con una instalación desatendida de Debian 13.7.0. El proceso descarga y verifica la ISO, aplica el preseed, prepara el acceso SSH y crea el snapshot `base`.
+`deploy_equipment` instala `pve01` con Proxmox VE y crea los 28 clones enlazados.
+
+### 3. Arrancar el laboratorio
+
+```bash
+make ansible-start-routers
+VBoxManage startvm pve01 --type headless
+```
+
+### 4. Activar el túnel WireGuard del host
+
+El fichero del cliente se genera en `artifacts/vpn/vcorp-router0.conf` y no se sube a Git. Con el túnel activo, el host puede llegar a `10.22.0.133`, `10.22.0.136` y `10.22.0.137`:
+
+```bash
+sudo wg-quick up "$PWD/artifacts/vpn/vcorp-router0.conf"
+ip -br addr show vcorp-router0
+```
+
+### 5. Desplegar DHCP y DNS
+
+```bash
+make deploy_dhcp
+make deploy_dns
+```
+
+Cada target ejecuta Terraform, ajusta el LXC en Proxmox y aplica Ansible. Los scripts comprueban que `vcorp-router0` esté activa antes de empezar.
+
+### 6. Comprobar los servicios
+
+```bash
+dig @10.22.0.137 websrv.dieferraulrodriguezfp23.com
+dig @10.22.0.137 dbsrv.dieferraulrodriguezfp23.lan
+dig @10.22.0.137 -x 10.22.0.134
+dig @10.22.0.137 example.com
+```
+
+Desde un cliente con DHCP:
+
+```bash
+cat /etc/resolv.conf
+getent hosts websrv.dieferraulrodriguezfp23.com
+```
+
+## DHCP y DNS
+
+### DHCP
+
+- `dhcp01` es un LXC Debian 13 en la red privada, IP `10.22.0.136/26`.
+- Kea DHCPv4 entrega direcciones en DMZ, privada, plantas 0–3 y dirección.
+- Los routers tienen relays DHCP porque DHCP es broadcast y no cruza routers.
+- Las reservas se hacen por MAC; `dns01` se reserva desde el inventario que genera Terraform.
+- Configuración del contenedor: `/etc/kea/kea-dhcp4.conf`.
+- Plantilla del repositorio: `automation/ansible/roles/kea_dhcp/templates/kea-dhcp4.conf.j2`.
+- Datos de subredes y reservas: `automation/ansible/roles/kea_dhcp/defaults/main.yml`.
+
+### DNS
+
+- `dns01` es un LXC Debian 13 en la red privada, IP `10.22.0.137/26`.
+- BIND9 sirve las zonas `dieferraulrodriguezfp23.com` y `dieferraulrodriguezfp23.lan`.
+- Hay subzonas por planta (`planta00`–`planta03`) y zonas inversas para `10.22.0.0/24`, `10.22.1.0/24`, `10.22.2.0/24` y `10.22.3.0/24`.
+- Los clientes reciben `10.22.0.137` como DNS por DHCP.
+- BIND solo recursa para `10.22.0.0/16` y el túnel `10.22.10.0/24`; el resto se reenvía a `8.8.8.8`.
+- Configuración del contenedor: `/etc/bind/named.conf.options`, `/etc/bind/named.conf.local` y `/etc/bind/zones/db.*`.
+- Plantillas del repositorio: `automation/ansible/roles/bind_dns/templates/`.
+- Datos de zonas y registros: `automation/ansible/roles/bind_dns/defaults/main.yml`.
+
+> **Importante:** no se edita `/etc/kea` ni `/etc/bind` a mano en el contenedor. Ansible regenera esos ficheros desde el repositorio. Para un cambio permanente, se modifica la plantilla o los defaults y se vuelve a ejecutar el target.
+
+La guía detallada, con rutas, líneas y pruebas, está en [`docs/dhcp-dns.md`](docs/dhcp-dns.md).
 
 ## Acceso SSH
 
@@ -197,38 +206,59 @@ Acceso del profesor con su clave privada:
 ssh -i /ruta/a/vcorp_auditor -p 2200 vcorp_auditor@127.0.0.1
 ```
 
-La autenticación por contraseña está desactivada. Solo se puede entrar con clave pública.
+La autenticación por contraseña está desactivada en los routers. En los LXC se entra como `root` con `vcorp_sysadmin`.
 
 ## Targets disponibles
 
 ```bash
-make                   # muestra la ayuda
-make deploy-routers    # crea y configura los routers
-make delete-routers    # borra el grupo de routers
-make reset-routers     # borra y vuelve a desplegar los routers
-make ssh-keys          # genera las claves SSH
-make routeros-box      # crea la caja de Vagrant de RouterOS (utilidad antigua)
-make create_templates  # crea los templates Debian
-make deploy_equipment  # previsto para desplegar el equipamiento
-make delete_equipment  # previsto para borrar el equipamiento
+make                         # ayuda
+make deploy-routers          # crea y configura los routers
+make delete-routers          # borra el grupo de routers
+make reset-routers           # borra y vuelve a desplegar los routers
+make ssh-keys                # genera las claves SSH
+make create_templates        # crea los templates Debian
+make deploy_pve01            # instala pve01
+make deploy_equipment        # despliega los 28 clones
+make delete_equipment        # borra el equipamiento
+make ansible-start-routers   # arranca routers con Ansible
+make ansible-stop-routers    # para routers con Ansible
+make configure-wireguard     # configura WireGuard en router0
+make test-wireguard          # prueba la VPN desde pve01
+make deploy_dhcp             # crea dhcp01, Kea y relays
+make deploy_dns              # crea dns01 y configura BIND9
 ```
 
 ## Documentación
 
-La documentación se limita a lo necesario para montar, probar y mantener el laboratorio.
-
-- [`docs/deployment.md`](docs/deployment.md): despliegue, direcciones y pruebas de los routers.
+- [`docs/deployment.md`](docs/deployment.md): despliegue, decisiones, pruebas y problemas encontrados.
+- [`docs/dhcp-dns.md`](docs/dhcp-dns.md): DHCP, DNS, rutas `/etc/kea` y `/etc/bind`, líneas importantes y validación.
 - [`docs/components.md`](docs/components.md): estructura y finalidad de los ficheros.
+- [`docs/guia-actividades-1-2.md`](docs/guia-actividades-1-2.md): guía de routers, templates y equipamiento.
 - [`docs/statement.html`](docs/statement.html): enunciado original.
 
 ## Seguridad
 
-- Las claves privadas no se suben nunca al repositorio.
-- Las contraseñas de los templates se guardan en `artifacts/secrets/`, fuera de Git.
-- `.env`, las ISO, los discos de VirtualBox y las copias de seguridad tampoco se suben.
-- En Git solo hay scripts, configuraciones sin secretos, claves públicas y documentación.
+- Las claves privadas, `.env`, tokens de Proxmox, contraseñas, ISOs y discos de VirtualBox no se suben a Git.
+- El inventario generado `automation/ansible/inventories/proxmox_lxc.yml` y el estado de Terraform están ignorados.
+- Las claves públicas sí se versionan para poder reconstruir el acceso.
+- No se debe abrir BIND a recursión pública; `allow-recursion` está limitado a las redes internas y al túnel.
 
-## Próximos pasos
+## Repetir el despliegue
 
-1. Actividad DNS: Terraform + LXC `dns01` + BIND9 + zonas coherentes con Kea.
-2. Servicios de red y seguridad de acceso entre privada, DMZ y plantas.
+```bash
+make reset-routers
+make deploy_equipment
+make ansible-start-routers
+VBoxManage startvm pve01 --type headless
+sudo wg-quick up "$PWD/artifacts/vpn/vcorp-router0.conf"
+make deploy_dhcp
+make deploy_dns
+```
+
+Antes de repetir Terraform conviene comprobar que el plan no destruye recursos que se quieren conservar:
+
+```bash
+cd infrastructure/terraform/proxmox
+terraform init
+terraform plan
+```

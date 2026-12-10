@@ -565,3 +565,21 @@ git push origin deploy_equipment
 ```
 
 - Comprobar que no se suben `.env`, ISOs, discos VDI, backups, claves privadas ni contraseñas.
+
+---
+
+## 12. Servicios posteriores
+
+Las actividades de Ansible/WireGuard, DHCP y DNS se documentan aparte:
+
+- [`deployment.md`](deployment.md): estado, pruebas y problemas de todas las actividades.
+- [`dhcp-dns.md`](dhcp-dns.md): Kea, BIND9, rutas `/etc/kea` y `/etc/bind`, líneas que se cambian y validación.
+
+Los targets nuevos son:
+
+```bash
+make deploy_dhcp
+make deploy_dns
+```
+
+Antes de ejecutarlos, el túnel `vcorp-router0` debe estar activo y `pve01` debe estar arrancado.

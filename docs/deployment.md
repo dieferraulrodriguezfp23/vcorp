@@ -143,10 +143,43 @@ Actividad DHCP terminada:
 - La plantilla LXC `debian-13-standard_13.6-1_amd64.tar.zst` está descargada en `local`.
 - El token API de Terraform se guarda fuera de Git en `artifacts/terraform/api-token`.
 - El rol `kea_dhcp` instala y configura Kea DHCPv4 con pools para DMZ, privada, plantas 0 a 3 y dirección.
-- Las reservas por MAC cubren servidores, impresoras y el futuro `dns01` (`10.22.0.137`).
+- Las reservas por MAC cubren servidores, impresoras y `dns01` (`10.22.0.137`). `dns01` se reserva desde el inventario que genera Terraform.
 - El rol `dhcp_relay` configura relays en los routers para todas las LAN con clientes.
 - Los clientes han obtenido dirección por DHCP en DMZ, privada, pl0, pl1, pl2, pl3 y pl3_direccio.
 - El target `make deploy_dhcp` ejecuta Terraform y Ansible.
+- La configuración real del servicio está en `/etc/kea/kea-dhcp4.conf`; el repositorio solo contiene la plantilla y los defaults.
+
+## Estado de la actividad DNS
+
+Actividad DNS terminada:
+
+- Terraform crea `dns01` como LXC Debian 13 en `pve01`, sin privilegios, con IP por DHCP y MAC fija `02:00:00:00:00:89`.
+- Kea reserva `10.22.0.137` para esa MAC y Ansible usa `terraform_service_ip_assignments` para conectarse.
+- El rol `bind_dns` instala `bind9` y `bind9-utils`, crea `/etc/bind/zones` y copia las opciones, las declaraciones de zona y los ficheros `db.*`.
+- Zonas directas: `dieferraulrodriguezfp23.com`, `dieferraulrodriguezfp23.lan` y `planta00`–`planta03`.
+- Zonas inversas: `0.22.10.in-addr.arpa`, `1.22.10.in-addr.arpa`, `2.22.10.in-addr.arpa` y `3.22.10.in-addr.arpa`.
+- BIND reenvía a `8.8.8.8` con `forward only`, no permite transferencias y limita la recursión a `10.22.0.0/16`, `10.22.10.0/24` y `127.0.0.1`.
+- Validación hecha desde `dns01` y desde `dbsrv`: directa, inversa y externa.
+- El target `make deploy_dns` ejecuta Terraform, sincroniza Kea y aplica BIND.
+- La configuración real del servicio está en `/etc/bind`; el repositorio contiene las plantillas y los registros.
+
+### Pruebas DNS
+
+```bash
+dig @10.22.0.137 websrv.dieferraulrodriguezfp23.com
+dig @10.22.0.137 dbsrv.dieferraulrodriguezfp23.lan
+dig @10.22.0.137 printer.planta02.dieferraulrodriguezfp23.lan
+dig @10.22.0.137 -x 10.22.0.134
+dig @10.22.0.137 example.com
+```
+
+Desde un cliente que haya cogido IP por DHCP:
+
+```bash
+cat /etc/resolv.conf
+getent hosts websrv.dieferraulrodriguezfp23.com
+getent hosts 10.22.0.134
+```
 
 ## Problemas encontrados y soluciones
 
@@ -166,6 +199,12 @@ Actividad DHCP terminada:
 14. **Systemd 257 en LXC necesitaba nesting**: se activó `nesting` con `pct set 201 --features nesting=1` y se dejó `features` fuera del plan de Terraform para no requerir root en cada ejecución.
 15. **La NIC del bridge de Proxmox no pasaba tramas del contenedor por VirtualBox**: se activó `--nicpromisc1 allow-all` en `pve01`.
 16. **Kea arrancaba antes de que `eth0` estuviera lista**: el rol comprueba el socket UDP y reinicia el servicio si no escucha en `10.22.0.136:67`.
+17. **BIND no se podía instalar porque `dns01` apuntaba a `10.22.0.137` antes de existir el servicio**: el rol pone temporalmente `1.1.1.1` y `8.8.8.8` en `/etc/resolv.conf` mientras falta `/usr/sbin/named`.
+18. **El host no podía consultar el DNS por la VPN**: se añadió `10.22.10.0/24` a `allow-query` y `allow-recursion`.
+19. **El inventario de Terraform no estaba en Git y Ansible no veía `dns01`**: se genera `automation/ansible/inventories/proxmox_lxc.yml`, se ignora en Git y se ejecuta Terraform antes de Ansible.
+20. **Cambiar un registro DNS no se reflejaba**: hay que modificar `bind_dns/defaults/main.yml`, subir `bind_serial` y ejecutar `make deploy_dns`; editar `/etc/bind` a mano no sirve porque Ansible lo sobrescribe.
+21. **Kea quedaba activo pero sin socket si el LXC arrancaba antes que `eth0`**: se añadió el drop-in `/etc/systemd/system/kea-dhcp4-server.service.d/wait-network.conf`, que espera a que la interfaz esté levantada y reintenta.
+22. **named quedaba escuchando solo en loopback si arrancaba antes de recibir la IP**: se añadió el drop-in `/etc/systemd/system/named.service.d/wait-address.conf`, que espera `10.22.0.137` y reintenta.
 
 ## Copias de seguridad
 
@@ -179,6 +218,25 @@ Para restaurar:
 4. Comprueba el acceso SSH y arranca los routers.
 
 No subas a Git las copias de seguridad, las claves privadas ni los discos de VirtualBox.
+
+## Repetir DHCP y DNS
+
+```bash
+make ansible-start-routers
+VBoxManage startvm pve01 --type headless
+sudo wg-quick up "$PWD/artifacts/vpn/vcorp-router0.conf"
+make deploy_dhcp
+make deploy_dns
+```
+
+Antes de aplicar, revisa que el plan de Terraform no vaya a destruir los contenedores:
+
+```bash
+cd infrastructure/terraform/proxmox
+terraform plan
+```
+
+La guía detallada de rutas, líneas y cambios está en [`dhcp-dns.md`](dhcp-dns.md).
 
 ## Repetir el despliegue
 

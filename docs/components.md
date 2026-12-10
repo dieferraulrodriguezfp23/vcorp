@@ -1,6 +1,6 @@
 # Componentes del proyecto
 
-Este documento explica qué hay en cada carpeta y para qué sirve cada fichero importante. El laboratorio usa máquinas de VirtualBox: routers MikroTik RouterOS CHR, templates Debian y, más adelante, el equipamiento de la delegación.
+Este documento explica qué hay en cada carpeta y para qué sirve cada fichero importante. El laboratorio usa máquinas de VirtualBox: routers MikroTik RouterOS CHR, templates Debian, el equipamiento de la delegación y dos servicios de red en LXC sobre Proxmox.
 
 ## Carpetas
 
@@ -13,6 +13,8 @@ Este documento explica qué hay en cada carpeta y para qué sirve cada fichero i
 │   │   └── proxmox/
 │   ├── preseed/
 │   ├── secrets/
+│   ├── terraform/
+│   ├── vpn/
 │   └── tools/
 ├── automation/
 │   ├── ansible/
@@ -44,20 +46,22 @@ Este documento explica qué hay en cada carpeta y para qué sirve cada fichero i
 | `artifacts/images/proxmox/` | Guarda la ISO de Proxmox VE y la ISO preparada para instalar sin asistente. |
 | `artifacts/preseed/` | Scripts de postinstalación generados a partir de `configs/preseed/`. |
 | `artifacts/secrets/` | Contraseñas aleatorias de los templates. Git no las versiona. |
+| `artifacts/terraform/` | Token de la API de Proxmox para Terraform. Git no lo versiona. |
+| `artifacts/vpn/` | Claves y configuración del cliente WireGuard. Git no lo versiona. |
 | `artifacts/tools/` | Herramientas locales para preparar Proxmox cuando no están en el sistema. |
-| `automation/ansible/` | Ansible para iniciar/aturar routers y configurar WireGuard. |
+| `automation/ansible/` | Ansible para routers, WireGuard, Kea DHCP, relays y BIND9. |
 | `automation/scripts/bootstrap/` | Scripts de arranque anteriores a Ansible. |
 | `configs/inventory/` | Inventario declarativo de las máquinas que crea `deploy_equipment`. |
 | `configs/address-plan.tsv` | Plan de direcciones y MACs usadas por Kea para reservas DHCP. |
 | `configs/preseed/` | Preseeds de Debian Server y Desktop y plantilla de postinstalación. |
 | `configs/proxmox/` | Plantilla del answer file usado para instalar Proxmox VE sin intervención. |
-| `infrastructure/terraform/proxmox/` | Proyecto Terraform que crea y mantiene `dhcp01`. |
+| `infrastructure/terraform/proxmox/` | Proyecto Terraform que crea y mantiene `dhcp01` y `dns01`. |
 | `configs/ssh/` | Claves públicas que usan los scripts y las cuentas de los equipos. Las privadas están en `~/.ssh`. |
 | `docs/` | Documentación: guía de despliegue, enunciado, componentes y evidencias. |
 | `infrastructure/bash/` | Scripts que crean las máquinas, conectan las redes y configuran RouterOS y los templates. |
 | `infrastructure/bash/equipment/` | Scripts para crear `pve01` y desplegar los clones enlazados del equipamiento. |
 | `infrastructure/bash/templates/` | Scripts para crear, continuar y preparar los templates Debian. |
-| `infrastructure/terraform/` | Reservado para Terraform. Ahora solo tiene `.gitkeep`. |
+| `infrastructure/terraform/` | Proyecto Terraform de los servicios de Proxmox. |
 
 ## Ficheros principales
 
@@ -83,7 +87,7 @@ Este documento explica qué hay en cada carpeta y para qué sirve cada fichero i
 | --- | --- |
 | `ansible.cfg` | Configura el inventario, los roles y SSH para Ansible. |
 | `requirements.yml` | Declara las colecciones necesarias: `ansible.netcommon` y `community.routeros`. |
-| `inventories/lab.yml` | Inventario del laboratorio: routers para VBox, host SSH `router0` y host temporal `pve01`. |
+| `inventories/lab.yml` | Inventario del laboratorio: routers, relays DHCP, `dhcp01`, `dns01` y host temporal `pve01`. |
 | `playbooks/start_routers.yml` | Arranca los routers con el rol `start_vm`. |
 | `playbooks/stop_routers.yml` | Apaga los routers con el rol `stop_vm`. |
 | `playbooks/configure_wireguard.yml` | Configura WireGuard en `router0` y genera los ficheros de cliente. |
@@ -95,6 +99,9 @@ Este documento explica qué hay en cada carpeta y para qué sirve cada fichero i
 | `roles/kea_dhcp/` | Instala y configura Kea DHCPv4 con subredes, pools, reservas y opciones DNS. |
 | `roles/dhcp_relay/` | Configura y verifica los relays DHCP de RouterOS para cada LAN. |
 | `playbooks/configure_dhcp_dns.yml` | Aplica Kea en `dhcp01` y los relays en los routers. |
+| `playbooks/configure_dns.yml` | Espera a `dns01`, resuelve su IP y aplica el rol `bind_dns`. |
+| `roles/bind_dns/` | Instala y configura BIND9: opciones, zonas directas, inversas y validación. |
+| `inventories/proxmox_lxc.yml` | Inventario generado por Terraform con MAC e IP de los servicios. Git lo ignora. |
 
 ### `configs/preseed/`
 
@@ -147,8 +154,8 @@ Este documento explica qué hay en cada carpeta y para qué sirve cada fichero i
 
 | Fichero | Para qué sirve |
 | --- | --- |
-| `main.tf` | Proveedor `bpg/proxmox` y recurso LXC `dhcp01`. |
-| `variables.tf` | Endpoint, token API, nodo, plantilla, IP, gateway, bridge, disco y DNS provisional. |
+| `main.tf` | Proveedores, LXC `dhcp01` y `dns01`, y generación del inventario de Ansible. |
+| `variables.tf` | Endpoint, token API, nodo, plantilla, IP/MAC, gateway, bridge, disco y DNS de los contenedores. |
 | `README.md` | Procedimiento de credenciales, init, plan, apply y comprobación. |
 | `.terraform.lock.hcl` | Versión y hashes del proveedor. Se versiona. |
 
@@ -161,6 +168,7 @@ Este documento explica qué hay en cada carpeta y para qué sirve cada fichero i
 | `deploy_equipment.sh` | Punto de entrada de `make deploy_equipment`: comprueba templates, instala `pve01` y crea los clones enlazados del inventario. |
 | `delete_equipment.sh` | Borra los grupos de VirtualBox del equipamiento sin tocar routers ni templates. |
 | `deploy_dhcp.sh` | Ejecuta Terraform, activa nesting en `dhcp01` y aplica Ansible para Kea y relays. |
+| `deploy_dns.sh` | Ejecuta Terraform, activa nesting en `dns01`, sincroniza Kea y aplica BIND9. |
 
 ### `docs/`
 
@@ -168,6 +176,7 @@ Este documento explica qué hay en cada carpeta y para qué sirve cada fichero i
 | --- | --- |
 | `components.md` | Este documento: estructura y finalidad de los ficheros. |
 | `deployment.md` | Despliegue de la delegación 22, estado, decisiones, pruebas y problemas. |
+| `dhcp-dns.md` | Guía técnica de DHCP y DNS, rutas `/etc/kea` y `/etc/bind`, líneas importantes, cambios y pruebas. |
 | `guia-actividades-1-2.md` | Guía completa para recrear desde cero la actividad 1 (routers) y la actividad 2 (templates, Proxmox y equipamiento). |
 | `statement.html` | Enunciado original del proyecto. |
 
@@ -185,6 +194,8 @@ Este documento explica qué hay en cada carpeta y para qué sirve cada fichero i
 4. Ejecuta `make create_templates` para crear los templates Debian.
 5. Ejecuta `make deploy_equipment` para instalar `pve01` con Proxmox VE y crear los clones del equipamiento.
 6. Ejecuta `make configure-wireguard` y `make test-wireguard` para la VPN.
-7. Ejecuta `make deploy_dhcp` para crear `dhcp01` y configurar Kea y los relays.
-8. Usa `make delete-routers`, `make reset-routers`, `make delete_equipment` o `make deploy_pve01` para limpiar o rehacer partes concretas.
-9. Lee `docs/guia-actividades-1-2.md` para el procedimiento completo desde cero.
+7. Activa el túnel del host con `sudo wg-quick up "$PWD/artifacts/vpn/vcorp-router0.conf"`.
+8. Ejecuta `make deploy_dhcp` para crear `dhcp01` y configurar Kea y los relays.
+9. Ejecuta `make deploy_dns` para crear `dns01` y configurar BIND9.
+10. Usa `make delete-routers`, `make reset-routers`, `make delete_equipment` o `make deploy_pve01` para limpiar o rehacer partes concretas.
+11. Lee `docs/guia-actividades-1-2.md` y `docs/dhcp-dns.md` para el procedimiento completo.
